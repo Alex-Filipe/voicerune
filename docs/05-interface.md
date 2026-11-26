@@ -471,6 +471,13 @@ Medições (release, 12 threads, janelas de 20 s; % de 1 núcleo, entre parênte
 - Conferido (release, .app aberto com `--bandeja`, janelas contadas por `CGWindowListCopyWindowInfo`): `open` de
   novo → 1 processo e a janela (400×674) aparece; binário pelo terminal → sai em 0,8 s ("VoiceRune já está
   aberto") e a janela da 1ª aparece. **Não conferido:** clique no ícone do Dock com o app aberto (mesmo evento).
+- **Iniciar com o sistema no Mac (2026-11-26):** LaunchAgent `~/Library/LaunchAgents/io.github.alex-filipe.voicerune.plist`
+  (`partida.rs`, módulo `agente`, plist em texto, sem crate): executável atual + `--bandeja` se "Só na bandeja",
+  `RunAtLoad`, `LimitLoadToSessionType` = Aqua, `ProcessType` = Interactive. Arquivo existe = ligado (fonte da verdade);
+  só vale no próximo login. A chave da tela agora aparece no Mac (`DISPONIVEL`). Conferido por teste (pasta temporária:
+  liga, troca o "só na bandeja", desliga, `plutil -lint` ok); **não conferido** pela tela nem num login de verdade (Alex
+  preferiu sem controle da tela). **Deixado desligado** a pedido do Alex. Limites: desligar em Ajustes → Itens de Início
+  não é lido pelo app (a chave segue ligada); o macOS deve avisar "Item de segundo plano adicionado" ao ligar (hipótese).
 - Medido 1 rodada (Forte, janela aberta, .app): 32–42 % de 1 núcleo, `phys_footprint` 143 MB (não comparável
   com medidas antigas sem saber a métrica).
 

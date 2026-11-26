@@ -29,9 +29,9 @@
   `C:` dentro do repositório. Usar sempre `CARGO_TARGET_DIR` (tem prioridade sobre o arquivo):
   `export CARGO_TARGET_DIR="$HOME/dev/cargo-target/voicerune"` (pôr no `~/.zshrc` para não esquecer).
 - `cargo build --workspace` passa sem mudar código (~63 s no 1º build em debug; o aviso de `MARGEM_FLYOUT`
-  foi corrigido em 2026-11-07). `cargo test --workspace`: 25 passam, 1 ignorado (DFN em tempo real, só em `--release`).
+  foi corrigido em 2026-11-07). `cargo test --workspace`: 27 passam, 1 ignorado (DFN em tempo real, só em `--release`).
 - Só no Windows (no Mac compila a versão vazia ou devolve erro claro): backend de baixa latência (WASAPI) e
-  `sondar`, iniciar com o sistema (registro), posição do flyout. Instância única no Mac desde 2026-11-26.
+  `sondar`, posição do flyout. No Mac desde 2026-11-26: instância única e iniciar com o sistema (LaunchAgent).
 - Config no Mac: `~/Library/Application Support/VoiceRune/config.ini` (desde 2026-11-07).
 - **`.app`:** `scripts/empacotar-mac.sh` (compila e monta `"$CARGO_TARGET_DIR/release/VoiceRune.app"`, assinado ad
   hoc); abrir com `open "$CARGO_TARGET_DIR/release/VoiceRune.app"`. Cada build novo pede a permissão do mic de novo.

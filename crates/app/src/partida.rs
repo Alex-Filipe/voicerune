@@ -2,8 +2,12 @@
 //! `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (sem administrador), com o caminho do exe
 //! atual e `--bandeja` se for para abrir só o ícone. O registro é a fonte da verdade: a tela lê dele
 //! ao abrir, e o Gerenciador de Tarefas pode desativar a entrada (`StartupApproved\Run`), o que conta
-//! como desligado. Até 2026-10-30 o valor se chamava `mic-limpo` (ver `migrar`). O macOS fica para a
-//! Fase 5.
+//! como desligado. Até 2026-10-30 o valor se chamava `mic-limpo` (ver `migrar`).
+//!
+//! No macOS é um LaunchAgent do usuário (`~/Library/LaunchAgents/io.github.alex-filipe.voicerune.plist`), com o
+//! executável atual e `--bandeja` do mesmo jeito; o arquivo é a fonte da verdade (existe = ligado). Só vale a partir
+//! do próximo login (não é carregado na hora). Desligado em Ajustes do Sistema → Itens de Início, o arquivo continua
+//! lá e a chave segue ligada: o app não lê esse estado.
 
 use std::io;
 use std::path::Path;
@@ -12,7 +16,7 @@ use std::path::Path;
 pub const ARG_BANDEJA: &str = "--bandeja";
 
 /// Existe "iniciar com o sistema" nesta plataforma?
-pub const DISPONIVEL: bool = cfg!(windows);
+pub const DISPONIVEL: bool = cfg!(any(windows, target_os = "macos"));
 
 /// Linha de comando registrada: o exe entre aspas (o caminho pode ter espaços) e o argumento.
 pub fn linha(exe: &Path, bandeja: bool) -> String {
@@ -73,19 +77,107 @@ pub fn migrar() -> io::Result<()> {
     registro::apagar(RUN, ANTIGO)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn ler() -> Option<bool> {
+    agente::ler()
+}
+
+#[cfg(target_os = "macos")]
+pub fn gravar(ligado: bool, bandeja: bool) -> io::Result<()> {
+    agente::gravar(ligado, bandeja)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn ler() -> Option<bool> {
     None
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn gravar(_ligado: bool, _bandeja: bool) -> io::Result<()> {
     Err(io::Error::from(io::ErrorKind::Unsupported))
 }
 
+/// Fora do Windows não houve nome antigo.
 #[cfg(not(windows))]
 pub fn migrar() -> io::Result<()> {
     Ok(())
+}
+
+/// Plist do LaunchAgent, em texto (sem crate de plist). `RunAtLoad` abre no login; `LimitLoadToSessionType`
+/// = Aqua só na sessão com tela; `ProcessType` = Interactive para o sistema não frear o áudio.
+pub fn plist(exe: &Path, bandeja: bool) -> String {
+    let xml = |t: &str| t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let arg = if bandeja { format!("\n        <string>{ARG_BANDEJA}</string>") } else { String::new() };
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{ROTULO}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{exe}</string>{arg}
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
+"#,
+        exe = xml(&exe.display().to_string()),
+    )
+}
+
+/// Rótulo do LaunchAgent (= id do `.app`).
+pub const ROTULO: &str = "io.github.alex-filipe.voicerune";
+
+/// O plist gravado abre só na bandeja?
+pub fn plist_so_bandeja(texto: &str) -> bool {
+    texto.contains(&format!("<string>{ARG_BANDEJA}</string>"))
+}
+
+#[cfg(target_os = "macos")]
+mod agente {
+    use std::io;
+    use std::path::{Path, PathBuf};
+
+    fn caminho() -> Option<PathBuf> {
+        let home = std::env::var_os("HOME")?;
+        Some(PathBuf::from(home).join("Library/LaunchAgents").join(format!("{}.plist", super::ROTULO)))
+    }
+
+    pub fn ler() -> Option<bool> {
+        ler_de(&caminho()?)
+    }
+
+    pub fn gravar(ligado: bool, bandeja: bool) -> io::Result<()> {
+        let c = caminho().ok_or_else(|| io::Error::other("HOME não definido"))?;
+        gravar_em(&c, &std::env::current_exe()?, ligado, bandeja)
+    }
+
+    pub(super) fn ler_de(c: &Path) -> Option<bool> {
+        std::fs::read_to_string(c).ok().map(|t| super::plist_so_bandeja(&t))
+    }
+
+    /// Grava num temporário e troca (nunca um plist pela metade); desligar apaga o arquivo.
+    pub(super) fn gravar_em(c: &Path, exe: &Path, ligado: bool, bandeja: bool) -> io::Result<()> {
+        if !ligado {
+            return match std::fs::remove_file(c) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+                _ => Ok(()),
+            };
+        }
+        if let Some(pasta) = c.parent() {
+            std::fs::create_dir_all(pasta)?;
+        }
+        let tmp = c.with_extension("plist.tmp");
+        std::fs::write(&tmp, super::plist(exe, bandeja))?;
+        std::fs::rename(&tmp, c)
+    }
 }
 
 #[cfg(windows)]
@@ -176,5 +268,40 @@ mod tests {
         assert!(!so_bandeja(r#""C:\--bandeja\voicerune.exe""#));
         assert!(so_bandeja(r"C:\app\voicerune.exe --bandeja"));
         assert!(!so_bandeja(""));
+    }
+
+    #[test]
+    fn plist_ida_e_volta() {
+        let exe = Path::new("/Apps/R&D <1>/VoiceRune.app/Contents/MacOS/voicerune");
+        let p = plist(exe, true);
+        assert!(p.contains("<string>/Apps/R&amp;D &lt;1&gt;/VoiceRune.app/Contents/MacOS/voicerune</string>"));
+        assert!(p.contains(&format!("<string>{ROTULO}</string>")));
+        assert!(plist_so_bandeja(&p));
+        assert!(!plist_so_bandeja(&plist(exe, false)));
+        // Um caminho com "--bandeja" no nome não conta.
+        assert!(!plist_so_bandeja(&plist(Path::new("/x/--bandeja/voicerune"), false)));
+    }
+
+    /// Liga, troca o "só na bandeja", desliga e desliga de novo, numa pasta temporária (não toca no
+    /// `~/Library/LaunchAgents`). A pasta `LaunchAgents` é criada se faltar.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn agente_liga_e_desliga() {
+        let base = std::env::temp_dir().join(format!("voicerune-agente-{}", std::process::id()));
+        let c = base.join("LaunchAgents").join(format!("{ROTULO}.plist"));
+        let exe = Path::new("/Apps/VoiceRune.app/Contents/MacOS/voicerune");
+        assert_eq!(agente::ler_de(&c), None);
+        agente::gravar_em(&c, exe, true, true).unwrap();
+        assert_eq!(agente::ler_de(&c), Some(true));
+        agente::gravar_em(&c, exe, true, false).unwrap();
+        assert_eq!(agente::ler_de(&c), Some(false));
+        assert!(!c.with_extension("plist.tmp").exists());
+        // O plist gravado é válido para o macOS.
+        let lint = std::process::Command::new("plutil").arg("-lint").arg(&c).status().unwrap();
+        assert!(lint.success());
+        agente::gravar_em(&c, exe, false, false).unwrap();
+        assert_eq!(agente::ler_de(&c), None);
+        agente::gravar_em(&c, exe, false, false).unwrap();
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
