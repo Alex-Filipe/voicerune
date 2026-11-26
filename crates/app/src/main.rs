@@ -362,16 +362,132 @@ impl Instancia {
     }
 }
 
-/// No macOS o próprio sistema já abre um app `.app` uma vez só (Fase 5).
-#[cfg(not(windows))]
+/// Instância única no Mac, em duas partes:
+/// - abrir o `.app` de novo (Finder, Dock, `open`): o macOS não cria outra cópia, manda à que está aberta o
+///   Apple Event "reabrir" (`rapp`), que o winit não trata; o nosso tratador abre a janela;
+/// - abrir o binário de novo (terminal, ou o `.app` e o binário juntos): trava (`flock`) num arquivo da pasta
+///   de config, com o PID dentro; a 2ª cópia manda `SIGUSR1` à 1ª e sai, e a 1ª abre a janela.
+#[cfg(target_os = "macos")]
+struct Instancia(Option<std::fs::File>);
+
+#[cfg(target_os = "macos")]
+fn primeira_instancia() -> Option<Instancia> {
+    use std::io::{Read, Seek, Write};
+    use std::os::fd::AsRawFd;
+    // Antes de qualquer thread: o SIGUSR1 fica bloqueado em todas (herdam a máscara) e só a thread
+    // `voicerune-instancia` o recebe, pelo `sigwait`.
+    // SAFETY: máscara montada aqui e passada por ponteiro válido; só a thread atual existe.
+    unsafe {
+        let mut m: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut m);
+        libc::sigaddset(&mut m, libc::SIGUSR1);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &m, std::ptr::null_mut());
+    }
+    let Some(caminho) = Salvo::caminho().map(|c| c.with_file_name("voicerune.trava")) else {
+        return Some(Instancia(None));
+    };
+    let abrir = || {
+        std::fs::create_dir_all(caminho.parent()?).ok()?;
+        std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&caminho).ok()
+    };
+    // Sem a trava o app abre normalmente (pode haver duas cópias).
+    let Some(mut f) = abrir() else {
+        eprintln!("instância única: não abriu {}", caminho.display());
+        return Some(Instancia(None));
+    };
+    // SAFETY: descritor válido de `f`; a trava some sozinha quando o processo sai.
+    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+        let _ = f.set_len(0);
+        let _ = write!(f, "{}", std::process::id());
+        return Some(Instancia(Some(f)));
+    }
+    let mut texto = String::new();
+    let _ = f.rewind().and_then(|_| f.read_to_string(&mut texto));
+    match texto.trim().parse::<libc::pid_t>() {
+        // SAFETY: só envia um sinal; o PID é o que a 1ª cópia gravou com a trava na mão.
+        Ok(pid) if pid > 0 => unsafe {
+            libc::kill(pid, libc::SIGUSR1);
+        },
+        _ => eprintln!("instância única: PID ilegível em {}", caminho.display()),
+    }
+    eprintln!("VoiceRune já está aberto");
+    None
+}
+
+#[cfg(target_os = "macos")]
+impl Instancia {
+    /// Thread que dorme no `SIGUSR1` (2ª cópia) e tratador do "reabrir" (2º clique no `.app`); os dois abrem a janela.
+    fn esperar(self) {
+        // O tratador só pode ser posto com o laço de eventos rodando: o AppKit põe o dele ao iniciar e o
+        // trocaria de volta.
+        let _ = slint::invoke_from_event_loop(tratar_reabrir);
+        let Some(trava) = self.0 else { return };
+        let r = std::thread::Builder::new().name("voicerune-instancia".into()).spawn(move || {
+            let _trava = trava; // segura o arquivo (e a trava) enquanto o processo viver
+            // SAFETY: máscara local válida; `sigwait` só lê a máscara e escreve em `sinal`.
+            let mut m: libc::sigset_t = unsafe { std::mem::zeroed() };
+            unsafe {
+                libc::sigemptyset(&mut m);
+                libc::sigaddset(&mut m, libc::SIGUSR1);
+            }
+            let mut sinal = 0;
+            while unsafe { libc::sigwait(&m, &mut sinal) } == 0 {
+                if slint::invoke_from_event_loop(abrir_janela).is_err() {
+                    break;
+                }
+            }
+        });
+        if let Err(e) = r {
+            eprintln!("instância única: {e}");
+        }
+    }
+}
+
+/// Põe o tratador do Apple Event "reabrir" (`aevt`/`rapp`), que o sistema manda quando o `.app` já aberto é
+/// aberto de novo ou quando o ícone do Dock é clicado. Roda na thread principal.
+#[cfg(target_os = "macos")]
+fn tratar_reabrir() {
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyObject, NSObject};
+    use objc2::{class, define_class, msg_send, sel, ClassType};
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "VoiceRuneReabrir"]
+        struct Reabrir;
+
+        impl Reabrir {
+            #[unsafe(method(reabrir:resposta:))]
+            fn reabrir(&self, _evento: *mut AnyObject, _resposta: *mut AnyObject) {
+                // Fora do tratamento do evento, como os outros pedidos de abrir.
+                let _ = slint::invoke_from_event_loop(abrir_janela);
+            }
+        }
+    );
+
+    const AEVT: u32 = u32::from_be_bytes(*b"aevt");
+    const RAPP: u32 = u32::from_be_bytes(*b"rapp");
+    // SAFETY: `new` de uma subclasse de NSObject sem ivars; o gerenciador não retém o tratador, então ele
+    // vive até o fim do processo (`forget`). Mensagens na thread principal, com tipos da assinatura
+    // `setEventHandler:andSelector:forEventClass:andEventID:` (id, SEL, AEEventClass, AEEventID).
+    unsafe {
+        let t: Retained<Reabrir> = msg_send![Reabrir::class(), new];
+        let g: *mut AnyObject = msg_send![class!(NSAppleEventManager), sharedAppleEventManager];
+        let _: () = msg_send![g, setEventHandler: &*t, andSelector: sel!(reabrir:resposta:), forEventClass: AEVT, andEventID: RAPP];
+        std::mem::forget(t);
+    }
+}
+
+/// Fora do Windows e do Mac: sem instância única.
+#[cfg(not(any(windows, target_os = "macos")))]
 struct Instancia;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn primeira_instancia() -> Option<Instancia> {
     Some(Instancia)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Instancia {
     fn esperar(self) {}
 }

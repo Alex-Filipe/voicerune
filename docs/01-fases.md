@@ -40,7 +40,7 @@ medidor acorda com a janela minimizada. **Não reproduzido:** o app aberto às 2
 Leve, 0 dB e tema claro com o `config.ini` em Forte, +5 dB, sistema (Alex não mexeu); depois disso, ler e
 gravar conferem (ver `05-interface.md`, Configuração salva).
 **Repositório:** público em https://github.com/Alex-Filipe/voicerune desde 2026-11-07 (`main` = fase 4 até aqui).
-**Mac (Fase 5, decidida antes dos presets):** blocos 1 e 2 prontos — app roda no Mac com BlackHole (Leve ~57 ms, Forte ~76 ms) e funcionou numa chamada de verdade (entrevista do Alex, 2026-11-13). **Bloco 3 concluído:** janela no Mac desenhada pela GPU (FemtoVG) com o vidro Liquid Glass do macOS 26 (tom dos widgets) e flyout embaixo do ícone da barra de menus (Abrir/Sair nele), aprovados pelo Alex. Em 2026-11-13: véu de 65 % sobre o vidro (escolha do Alex), bug do tema "Do sistema" corrigido e bloco 3 conferido pelo Alex com o mouse → **bloco 3 concluído**. **Próximo (Mac):** bloco 4 (`.app`: Info.plist, `.icns`, permissão do mic, assinatura ad hoc, Login Items, instância única); conferir no Windows que o build não mudou. Ver `08-ambiente.md` e `03-audio.md`,
+**Mac (Fase 5, decidida antes dos presets):** blocos 1 e 2 prontos — app roda no Mac com BlackHole (Leve ~57 ms, Forte ~76 ms) e funcionou numa chamada de verdade (entrevista do Alex, 2026-11-13). **Bloco 3 concluído:** janela no Mac desenhada pela GPU (FemtoVG) com o vidro Liquid Glass do macOS 26 (tom dos widgets) e flyout embaixo do ícone da barra de menus (Abrir/Sair nele), aprovados pelo Alex. Em 2026-11-13: véu de 65 % sobre o vidro (escolha do Alex), bug do tema "Do sistema" corrigido e bloco 3 conferido pelo Alex com o mouse → **bloco 3 concluído**. **Bloco 4 em andamento (2026-11-26):** `.app` (script `scripts/empacotar-mac.sh`), permissão do mic e instância única feitos e conferidos; Meet com o Forte "perfeito" (Alex). **Próximo (Mac):** iniciar com o sistema (LaunchAgent com `--bandeja`, plano aprovado; `SMAppService` só se o Alex quiser), conferir o clique no Dock e decidir se vale um certificado próprio (cada build pede o mic de novo); depois conferir no Windows que o build não mudou. Ver `08-ambiente.md` e `03-audio.md`,
 macOS, e o histórico abaixo.
 
 | Fase | Entrega | Critério de pronto | Status |
@@ -264,3 +264,10 @@ macOS, e o histórico abaixo.
 - 2026-11-13 — **Fase 5, bloco 3 concluído:** Alex conferiu flyout, janela e temas com o mouse. Bug achado por ele: "Do
   sistema" com o tema salvo forçado ficava cinza (texto claro sobre vidro escuro); corrigido lendo o tema do macOS
   (`AppleInterfaceStyle`) no Rust. Ver `05-interface.md`, "Mac: vidro Liquid Glass".
+- 2026-11-26 — **Mac: teste no Google Meet** com o Forte (release de 2026-11-13): Alex achou "perfeito", sem falha de
+  comunicação. Relato, sem medição. Ver `03-audio.md`, macOS.
+- 2026-11-26 — **Fase 5, bloco 4 (parte 1):** `VoiceRune.app` montado por `scripts/empacotar-mac.sh` (Info.plist, `.icns`,
+  texto do pedido do mic, assinatura ad hoc). O macOS pede o mic em nome do VoiceRune (Alex conferiu) e **pede de novo a
+  cada build** (medido). Instância única no Mac: tratador do Apple Event "reabrir" + trava `flock`/`SIGUSR1`; conferido
+  reabrindo o `.app` e rodando o binário pelo terminal (1 processo, janela aparece). 25 testes ok. Falta: iniciar com o
+  sistema, clique no Dock. Ver `05-interface.md`, "Mac: `.app` e instância única".

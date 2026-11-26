@@ -250,8 +250,8 @@ CABLE Input; Discord fechado; 10 s cada pelo `TotalProcessorTime` do processo; 2
 - A 1ª cópia cria o evento nomeado `Local\VoiceRune-abrir` (por sessão do Windows) e uma thread
   dorme nele. Abrir o app de novo (atalho, exe) acha o evento, chama `AllowSetForegroundWindow` +
   `SetEvent` e sai antes do backend do Slint e do áudio; a 1ª abre a janela (ou restaura e foca a
-  aberta). Sem crate novo (só a feature `Win32_Security` do `windows`). Fora do Windows: nada (o
-  macOS já abre um `.app` uma vez só; conferir na Fase 5).
+  aberta). Sem crate novo (só a feature `Win32_Security` do `windows`). No Mac: ver "Mac: `.app` e
+  instância única" (Fase 5).
 - Conferido em debug (2026-10-21, PowerShell): a 2ª cópia sai com código 0 em ~0,6 s e fica 1
   processo; só bandeja → a janela volta; minimizada → restaurada. **Não verificado:** a janela vir
   para a frente. Lançada pelo PowerShell do teste ela não veio (quem lança não tinha o primeiro
@@ -453,6 +453,26 @@ Medições (release, 12 threads, janelas de 20 s; % de 1 núcleo, entre parênte
     (706 → 674), depois estável.
 - **Não conferido** (os testes daqui clicaram pela acessibilidade, sem mover o mouse): posição com o clique de
   verdade, fechar ao clicar fora, clicar no ícone com o flyout aberto, "Abrir ›" e "Sair". Build no Windows.
+
+### Mac: `.app` e instância única (Fase 5, bloco 4, 2026-11-26)
+- `scripts/empacotar-mac.sh` compila em release e monta `"$CARGO_TARGET_DIR/release/VoiceRune.app"` (fora do
+  iCloud): binário, `voicerune.icns`, Info.plist (id `io.github.alex-filipe.voicerune`, macOS 11+, texto do pedido
+  do mic em `NSMicrophoneUsageDescription`) e assinatura ad hoc (`codesign --sign -`). `--sem-build` só monta.
+  Ícone do Dock mantido (Alex não pediu para esconder).
+- **Permissão do mic:** o macOS pede em nome do VoiceRune (não mais do Terminal); Alex confirmou o pedido e o
+  medidor mexendo. **Medido:** a cada binário novo o macOS **pede de novo** (a assinatura ad hoc muda com o
+  binário). Só incomoda no desenvolvimento; quem baixa um build só vê o pedido uma vez. Saída possível:
+  certificado próprio no Chaveiro (a decidir).
+- **Instância única no Mac:** (1) abrir o `.app` de novo (Finder, `open`, Dock) não cria outra cópia; o macOS
+  manda o Apple Event "reabrir" (`aevt`/`rapp`), que o winit 0.30 não trata: tratador próprio
+  (`NSAppleEventManager`, classe `VoiceRuneReabrir`, posto com o laço já rodando) abre a janela. (2) Binário
+  aberto de novo (terminal): trava `flock` em `~/Library/Application Support/VoiceRune/voicerune.trava` com o PID;
+  a 2ª cópia manda `SIGUSR1` e sai; na 1ª uma thread em `sigwait` abre a janela. Sem crate novo (`libc`, `objc2`).
+- Conferido (release, .app aberto com `--bandeja`, janelas contadas por `CGWindowListCopyWindowInfo`): `open` de
+  novo → 1 processo e a janela (400×674) aparece; binário pelo terminal → sai em 0,8 s ("VoiceRune já está
+  aberto") e a janela da 1ª aparece. **Não conferido:** clique no ícone do Dock com o app aberto (mesmo evento).
+- Medido 1 rodada (Forte, janela aberta, .app): 32–42 % de 1 núcleo, `phys_footprint` 143 MB (não comparável
+  com medidas antigas sem saber a métrica).
 
 ### Pendências de UI
 - O timer do medidor ainda acorda (sem redesenhar) com a janela minimizada.

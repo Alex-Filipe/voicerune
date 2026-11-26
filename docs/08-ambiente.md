@@ -31,9 +31,11 @@
 - `cargo build --workspace` passa sem mudar código (~63 s no 1º build em debug; o aviso de `MARGEM_FLYOUT`
   foi corrigido em 2026-11-07). `cargo test --workspace`: 25 passam, 1 ignorado (DFN em tempo real, só em `--release`).
 - Só no Windows (no Mac compila a versão vazia ou devolve erro claro): backend de baixa latência (WASAPI) e
-  `sondar`, iniciar com o sistema (registro), instância única, posição do flyout.
+  `sondar`, iniciar com o sistema (registro), posição do flyout. Instância única no Mac desde 2026-11-26.
 - Config no Mac: `~/Library/Application Support/VoiceRune/config.ini` (desde 2026-11-07).
-- App: `"$CARGO_TARGET_DIR/release/voicerune"`. Pelo terminal, a permissão do mic vai para o app que abriu o processo (Terminal/Claude). Saída padrão "BlackHole"; sem ele o motor não abre. BlackHole: `brew install --cask blackhole-2ch` + `sudo killall coreaudiod` (pedem a senha do Mac).
+- **`.app`:** `scripts/empacotar-mac.sh` (compila e monta `"$CARGO_TARGET_DIR/release/VoiceRune.app"`, assinado ad
+  hoc); abrir com `open "$CARGO_TARGET_DIR/release/VoiceRune.app"`. Cada build novo pede a permissão do mic de novo.
+- App sem `.app`: `"$CARGO_TARGET_DIR/release/voicerune"`. Pelo terminal, a permissão do mic vai para o app que abriu o processo (Terminal/Claude). Saída padrão "BlackHole"; sem ele o motor não abre. BlackHole: `brew install --cask blackhole-2ch` + `sudo killall coreaudiod` (pedem a senha do Mac).
 
 ## Rodar
 - `cargo build --release`; binários em `C:\dev\cargo-target\mic-limpo\release\`:
