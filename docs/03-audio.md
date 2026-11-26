@@ -187,3 +187,5 @@ para o CoreAudio carregar o driver). Backend padrão (`cpal` → CoreAudio), 48 
   áudio < 1 %. A janela custa bem mais que no Windows (~2–3 %): hipótese = renderizador de software em Retina (2×).
 - **Chamada de verdade (2026-11-13):** Alex usou o app numa entrevista em vídeo pelo navegador (site da Ada), com o
   mic "BlackHole 2ch", e "funcionou certinho". Relato dele, sem medição (CPU, underruns e qualidade do outro lado não medidos).
+- **Google Meet (2026-11-26), modo Forte:** Alex testou e achou "perfeito", sem falha de comunicação. Relato dele,
+  sem medição (binário de release de 2026-11-13, aberto pelo terminal).
