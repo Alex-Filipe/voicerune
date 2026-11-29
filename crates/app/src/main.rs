@@ -29,6 +29,7 @@ use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{CloseRequestResponse, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use voicerune::controlador::{Ajustes, Controlador, Modo};
 use voicerune::partida;
+use voicerune::presets::{self, Preset};
 use voicerune::salvo::Salvo;
 use voicerune_audio::{self as audio, Aviso, Fluxo, Pedido};
 use voicerune_core::escuta::{self, Gravacao, Reproducao, Tocador};
@@ -157,6 +158,8 @@ struct Ui {
     /// (tempo de CPU do processo, relógio) na última conta da CPU, para mostrar a do último segundo.
     cpu_anterior: Option<(Duration, Instant)>,
     teste: Teste,
+    /// Presets salvos, na ordem da tela (uma cópia fica em `PRESETS` para o `preset-indice`).
+    presets: Vec<Preset>,
 }
 
 thread_local! {
@@ -165,6 +168,9 @@ thread_local! {
     static CRIANDO_FLYOUT: Cell<bool> = const { Cell::new(false) };
     /// Tema da próxima janela: o winit a cria depois, no laço de eventos, mas lê os atributos no `new`.
     static TEMA_NOVA: Cell<i32> = const { Cell::new(0) };
+    /// Cópia de `Ui::presets` para o `preset-indice` da tela: o Slint pode chamá-lo ao avaliar uma
+    /// propriedade enquanto o `UI` está emprestado (ver `mostrar_presets`).
+    static PRESETS: RefCell<Vec<Preset>> = const { RefCell::new(Vec::new()) };
 }
 
 fn com_ui<R>(f: impl FnOnce(&mut Ui) -> R) -> Option<R> {
@@ -265,7 +271,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             versao: 1,
             saida: saida_teste,
         },
+        presets: salvo.presets.clone(),
     }));
+    PRESETS.set(salvo.presets);
 
     // A bandeja visível mantém o laço de eventos vivo depois que a janela fecha.
     #[cfg(not(target_os = "macos"))]
@@ -647,6 +655,7 @@ impl Ui {
         d.set_iniciar_disponivel(partida::DISPONIVEL);
         self.mostrar_partida(d);
         mostrar_ajustes(d, &self.pedido, &self.disp);
+        self.mostrar_presets(d);
         self.mostrar(d);
         self.mostrar_teste(d);
         d.set_nivel(self.nivel);
@@ -678,6 +687,16 @@ impl Ui {
         d.set_atraso(m.atraso.clone());
         d.set_cpu(m.cpu.clone());
         d.set_falhas(m.falhas);
+    }
+
+    fn mostrar_presets(&self, d: &Dados) {
+        d.set_presets(modelo_de(&self.presets.iter().map(|p| p.nome.clone()).collect::<Vec<_>>()));
+        self.marcar_preset(d);
+    }
+
+    /// Marca o preset que bate com os ajustes pedidos (nenhum = -1).
+    fn marcar_preset(&self, d: &Dados) {
+        d.set_preset(presets::que_bate(&self.presets, &self.pedido).map_or(-1, |i| i as i32));
     }
 
     fn mostrar_partida(&self, d: &Dados) {
@@ -773,6 +792,24 @@ where
             rep.limpo.store(ui.teste.versao == 1, Relaxed);
         }
     }));
+    let w = c.as_weak();
+    d.on_preset_aplicar(move || {
+        if let Some(c) = w.upgrade() {
+            let i = c.global::<Dados>().get_preset();
+            com_ui(|ui| aplicar_preset(ui, i));
+        }
+    });
+    d.on_preset_salvar(|nome| {
+        com_ui(|ui| mudar_presets(ui, |l, a| presets::salvar(l, &nome, a).is_some()));
+    });
+    // Renomear e excluir valem para o preset marcado na tela (o que bate com os ajustes).
+    d.on_preset_renomear(|nome| {
+        com_ui(|ui| mudar_presets(ui, |l, a| presets::que_bate(l, a).is_some_and(|i| presets::renomear(l, i, &nome))));
+    });
+    d.on_preset_excluir(|| {
+        com_ui(|ui| mudar_presets(ui, |l, a| presets::que_bate(l, a).is_some_and(|i| presets::excluir(l, i))));
+    });
+    d.on_preset_indice(|nome| PRESETS.with_borrow(|l| presets::indice(l, &nome).map_or(-1, |i| i as i32)));
     d.on_sair(sair);
     d.on_abrir_janela(|| {
         depois(|| {
@@ -801,7 +838,33 @@ fn pedir(origem: Tela, d: &Dados, f: fn(&mut Ajustes, &Dados, &Dispositivos)) {
                 }
             }
         }
+        ui.em_cada(|d| ui.marcar_preset(d));
     });
+}
+
+/// Escolheu o preset `i` (na janela ou no flyout): os valores dele vão para o pedido. Mic ou saída
+/// do preset que não estão conectados voltam ao padrão (como na partida); aí o preset não fica marcado.
+fn aplicar_preset(ui: &mut Ui, i: i32) {
+    let Some(p) = usize::try_from(i).ok().and_then(|i| ui.presets.get(i)) else { return };
+    let mut a = ui.pedido.clone();
+    p.aplicar(&mut a);
+    ui.pedido = disponivel(a, &ui.disp);
+    let _ = ui.tx.send(Msg::Ajustes(ui.pedido.clone()));
+    agendar_gravacao(ui);
+    ui.em_cada(|d| {
+        mostrar_ajustes(d, &ui.pedido, &ui.disp);
+        ui.marcar_preset(d);
+    });
+}
+
+/// Cria, renomeia ou exclui um preset (`f` devolve se mudou algo) e mostra a lista nova nas telas.
+fn mudar_presets(ui: &mut Ui, f: impl FnOnce(&mut Vec<Preset>, &Ajustes) -> bool) {
+    if !f(&mut ui.presets, &ui.pedido) {
+        return;
+    }
+    PRESETS.set(ui.presets.clone());
+    agendar_gravacao(ui);
+    ui.em_cada(|d| ui.mostrar_presets(d));
 }
 
 /// Abrir (menu do ícone, "Abrir ›" do flyout ou o app aberto de novo): cria a janela, ou traz
@@ -924,6 +987,7 @@ fn gravar(ui: &Ui) {
         tema: ui.tema_atual(),
         janela: ui.lugar.map(|(p, t)| (p.x, p.y, t.width, t.height)),
         so_bandeja: ui.so_bandeja,
+        presets: ui.presets.clone(),
     };
     if let Err(e) = salvo.gravar() {
         eprintln!("gravar a configuração: {e}");
@@ -1250,7 +1314,10 @@ fn receber(ui: &mut Ui, e: Estado) {
     .into();
     if let Some(a) = e.reverter {
         ui.pedido = a;
-        ui.em_cada(|d| mostrar_ajustes(d, &ui.pedido, &ui.disp));
+        ui.em_cada(|d| {
+            mostrar_ajustes(d, &ui.pedido, &ui.disp);
+            ui.marcar_preset(d);
+        });
         agendar_gravacao(ui);
     }
     ui.motor = e.motor;

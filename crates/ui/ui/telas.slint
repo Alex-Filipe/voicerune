@@ -2,7 +2,7 @@
 // Visual "vidro" aprovado no mockup HTML (docs/mockups/b-vidro.html), por enquanto com fundo sólido
 // (o desfoque de verdade é uma etapa à parte).
 
-import { ComboBox, Palette, AboutSlint } from "std-widgets.slint";
+import { ComboBox, LineEdit, Palette, AboutSlint } from "std-widgets.slint";
 
 // Uma barra da onda ao vivo: níveis 0..1 do mic e do que sai da IA, na escala do medidor.
 export struct Barra {
@@ -69,6 +69,17 @@ export global Dados {
     callback cancelamento-mudou();
     callback tema-escolhido();
     callback iniciar-mudou();
+    // Presets (nomes na ordem salva). `preset` = o que bate com os ajustes atuais (-1 = nenhum);
+    // escolher um na lista o aplica. Renomear e excluir valem para o `preset` marcado.
+    in property <[string]> presets: [];
+    in-out property <int> preset: -1;
+    callback preset-aplicar();
+    // Guarda os ajustes atuais com este nome (um nome que já existe é substituído).
+    callback preset-salvar(string);
+    callback preset-renomear(string);
+    callback preset-excluir();
+    // Posição do preset com este nome (sem diferenciar maiúsculas), -1 = nenhum.
+    pure callback preset-indice(string) -> int;
 }
 
 // Cores do mockup: com o vidro do sistema (Mac, Liquid Glass) o fundo é um véu translúcido da cor sólida
@@ -115,6 +126,11 @@ global Icones {
     out property <string> sobre: "M3 12 A9 9 0 1 0 21 12 A9 9 0 1 0 3 12 M12 11 L12 17 M12 7.5 L12 8";
     out property <string> seta: "M7 10 L12 15 L17 10";
     out property <string> voltar: "M15 5 L8 12 L15 19";
+    out property <string> marcador: "M7 4 L17 4 L17 20 L12 16 L7 20 Z";
+    out property <string> mais: "M12 5 L12 19 M5 12 L19 12";
+    out property <string> lapis: "M4 20 L8 19 L19 8 L16 5 L5 16 Z M14 7 L17 10";
+    out property <string> lixeira: "M5 7 L19 7 M10 7 L10 4 L14 4 L14 7 M7 7 L8 20 L16 20 L17 7";
+    out property <string> fechar: "M6 6 L18 18 M18 6 L6 18";
 }
 
 component Icone inherits Path {
@@ -208,13 +224,16 @@ component BotaoEnergia inherits Rectangle {
 component BotaoIcone inherits Rectangle {
     in property <string> icone;
     in property <string> dica;
+    in property <bool> habilitado: true;
     callback clicado();
     width: 30px;
     height: 30px;
     border-radius: 8px;
-    background: ta.has-hover ? Cores.bloco-hover : transparent;
+    background: habilitado && ta.has-hover ? Cores.bloco-hover : transparent;
+    opacity: habilitado ? 1 : 0.35;
     accessible-role: button;
     accessible-label: dica;
+    accessible-enabled: habilitado;
     accessible-action-default => {
         clicado();
     }
@@ -222,10 +241,11 @@ component BotaoIcone inherits Rectangle {
         d: icone;
         width: 16px;
         height: 16px;
-        cor: ta.has-hover ? Cores.texto : Cores.texto2;
+        cor: habilitado && ta.has-hover ? Cores.texto : Cores.texto2;
     }
 
     ta := TouchArea {
+        enabled: habilitado;
         clicked => {
             clicado();
         }
@@ -647,8 +667,11 @@ component LinhaEscolha inherits Rectangle {
     in property <[string]> opcoes;
     in-out property <int> atual;
     in property <bool> habilitado: true;
+    // Texto sem nada escolhido (`atual` = -1).
+    in property <string> vazio: "Padrão do sistema";
     callback escolheu();
     height: 40px;
+    horizontal-stretch: 1;
     opacity: habilitado ? 1 : 0.45;
     HorizontalLayout {
         padding-left: 12px;
@@ -672,7 +695,7 @@ component LinhaEscolha inherits Rectangle {
         Texto {
             horizontal-stretch: 1;
             // Nomes reais são longos ("Voicemeeter Out B1 (VB-Audio ...)"): corta com "…".
-            text: atual >= 0 && atual < opcoes.length ? opcoes[atual] : "Padrão do sistema";
+            text: atual >= 0 && atual < opcoes.length ? opcoes[atual] : vazio;
             overflow: elide;
         }
 
@@ -854,6 +877,138 @@ component Ajuda inherits Rectangle {
     }
 }
 
+// Presets no Início: a lista (escolher = aplicar) e + / renomear / excluir. Editando, a linha vira o
+// campo do nome (ou a pergunta de excluir) com OK e ✕.
+component LinhaPresets inherits VerticalLayout {
+    // 0 lista, 1 novo, 2 renomear, 3 excluir.
+    property <int> editando: 0;
+    property <string> nome;
+    property <int> existe: Dados.preset-indice(nome);
+    property <bool> marcado: Dados.preset >= 0 && Dados.preset < Dados.presets.length;
+    property <bool> pode-ok: editando == 3 || (nome != "" && (editando == 1 || existe < 0 || existe == Dados.preset));
+    function confirmar() {
+        if !pode-ok {
+            return;
+        }
+        if editando == 1 {
+            Dados.preset-salvar(nome);
+        } else if editando == 2 {
+            Dados.preset-renomear(nome);
+        } else if editando == 3 {
+            Dados.preset-excluir();
+        }
+        editando = 0;
+    }
+    Grupo {
+        if editando == 0: HorizontalLayout {
+            padding-right: 6px;
+            LinhaEscolha {
+                icone: Icones.marcador;
+                rotulo: "Preset";
+                opcoes: Dados.presets;
+                atual <=> Dados.preset;
+                vazio: Dados.presets.length == 0 ? "Nenhum salvo" : "Sem preset";
+                habilitado: Dados.presets.length > 0;
+                escolheu => {
+                    Dados.preset-aplicar();
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    BotaoIcone {
+                        icone: Icones.mais;
+                        dica: "Salvar os ajustes atuais como preset";
+                        clicado => {
+                            nome = "";
+                            editando = 1;
+                        }
+                    }
+
+                    BotaoIcone {
+                        icone: Icones.lapis;
+                        dica: "Renomear o preset";
+                        habilitado: marcado;
+                        clicado => {
+                            nome = Dados.presets[Dados.preset];
+                            editando = 2;
+                        }
+                    }
+
+                    BotaoIcone {
+                        icone: Icones.lixeira;
+                        dica: "Excluir o preset";
+                        habilitado: marcado;
+                        clicado => {
+                            editando = 3;
+                        }
+                    }
+                }
+            }
+        }
+        if editando != 0: HorizontalLayout {
+            height: 40px;
+            padding-left: 12px;
+            padding-right: 6px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Icone {
+                    d: editando == 3 ? Icones.lixeira : Icones.marcador;
+                    width: 16px;
+                    height: 16px;
+                }
+            }
+
+            if editando != 3: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                LineEdit {
+                    text <=> nome;
+                    placeholder-text: "Nome do preset";
+                    init => {
+                        self.focus();
+                        self.select-all();
+                    }
+                    accepted => {
+                        confirmar();
+                    }
+                }
+            }
+
+            if editando == 3: Texto {
+                horizontal-stretch: 1;
+                text: "Excluir “" + (marcado ? Dados.presets[Dados.preset] : "") + "”?";
+                overflow: elide;
+            }
+
+            VerticalLayout {
+                alignment: center;
+                Botao {
+                    min-width: 64px;
+                    texto: editando == 3 ? "Excluir" : editando == 1 && existe >= 0 ? "Substituir" : "OK";
+                    habilitado: pode-ok;
+                    clicado => {
+                        confirmar();
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                BotaoIcone {
+                    icone: Icones.fechar;
+                    dica: "Cancelar";
+                    clicado => {
+                        editando = 0;
+                    }
+                }
+            }
+        }
+    }
+}
+
 component PaginaInicio inherits VerticalLayout {
     callback alternar-tema();
     property <float> db: round(Dados.ganho-db);
@@ -1013,6 +1168,8 @@ component PaginaInicio inherits VerticalLayout {
             }
         }
     }
+
+    LinhaPresets { }
 
     VerticalLayout {
         spacing: 8px;
@@ -1704,6 +1861,20 @@ export component Flyout inherits Window {
                 width: 42px;
                 horizontal-alignment: right;
                 text: (db > 0 ? "+" : db < 0 ? "−" : "") + abs(db) + " dB";
+            }
+        }
+
+        // Só aplicar (criar e editar ficam na janela); sem presets, a linha some.
+        if Dados.presets.length > 0: Grupo {
+            LinhaEscolha {
+                icone: Icones.marcador;
+                rotulo: "Preset";
+                opcoes: Dados.presets;
+                atual <=> Dados.preset;
+                vazio: "Sem preset";
+                escolheu => {
+                    Dados.preset-aplicar();
+                }
             }
         }
 

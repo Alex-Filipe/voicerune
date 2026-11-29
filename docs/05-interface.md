@@ -39,11 +39,11 @@ confirmado em 2026-11-01 depois de ver Mica e Acrylic no app: "não combina com 
 
 | Painel | Conteúdo |
 |---|---|
-| Início | Cabeçalho (nome, status, botão redondo = chave do cancelamento), onda ao vivo, volume grande (− / + e faixa de −12 a +24 dB), Cancelamento em ladrilhos (+ "?"), Dispositivos em lista agrupada, Recursos (Baixa latência, Testar voz, Iniciar com o sistema), rodapé ("CPU do app · sem rede"; lua = claro/escuro, Teste, Configurações, Sobre) |
+| Início | Cabeçalho (nome, status, botão redondo = chave do cancelamento), onda ao vivo, volume grande (− / + e faixa de −12 a +24 dB), linha Preset (lista + / renomear / excluir), Cancelamento em ladrilhos (+ "?"), Dispositivos em lista agrupada, Recursos (Baixa latência, Testar voz, Iniciar com o sistema), rodapé ("CPU do app · sem rede"; lua = claro/escuro, Teste, Configurações, Sobre) |
 | Teste (fone) | Gravar 5 s e ouvir com A/B Original ↔ Limpo; "‹" volta ao Início |
 | Configurações | Baixa latência, Iniciar com o sistema + Só na bandeja, Tema (Do sistema / Claro / Escuro), Desempenho (atraso, CPU do app, falhas) |
 | Sobre | Versão, sem rede/telemetria, licença, modelo, selo do Slint (exigido pela licença) |
-| Flyout da bandeja | Status, botão redondo, medidor, Leve / Forte / Personalizado, volume, rota e "Abrir ›" |
+| Flyout da bandeja | Status, botão redondo, medidor, Leve / Forte / Personalizado, volume, Preset (só com presets salvos), rota e "Abrir ›" |
 
 O ícone "Efeitos (em breve)" da barra lateral saiu com ela; o ladrilho Personalizado (desabilitado)
 ocupa esse lugar.
@@ -166,7 +166,7 @@ CABLE Input; Discord fechado; 10 s cada pelo `TotalProcessorTime` do processo; 2
 
 ### Configuração salva (Fase 4, bloco 4)
 - `%APPDATA%\VoiceRune\config.ini` (módulo `salvo` na lib do app): cancelamento, modo, volume, mic,
-  saída, baixa latência, tema e posição/tamanho da janela. Lido na partida; gravado 0,5 s depois da
+  saída, baixa latência, tema, posição/tamanho da janela e os presets (ver "Presets" abaixo). Lido na partida; gravado 0,5 s depois da
   última mudança, ao fechar a janela e no Sair (temporário + troca de nome). Apagar o arquivo
   volta aos padrões.
 - Tolerante: chave ausente ou valor inválido fica no padrão, chave desconhecida é ignorada, BOM do
@@ -185,6 +185,9 @@ CABLE Input; Discord fechado; 10 s cada pelo `TotalProcessorTime` do processo; 2
   sistema`; Alex não mexeu em nada. Depois: fechar a janela regravou o arquivo e a cópia seguinte
   abriu em Forte, +5 dB, escuro (certo). Matar o processo (como nos testes) não grava: normal. Se
   voltar a acontecer, anotar o que aparece ao abrir e o conteúdo do arquivo antes de fechar o app.
+- **Parecido em 2026-11-28 (não investigado):** no teste dos presets, um app de release com `APPDATA` numa
+  pasta vazia abriu **claro** com o Windows escuro e gravou `tema = claro` sem ninguém tocar na lua nem em
+  Configurações. Reaberto com a pasta vazia de novo: escuro e `tema = sistema` (certo).
 
 ### Página Teste (Fase 4, pedido do Alex)
 - **Gravar:** liga a cópia no motor (`Controle::escutar`): a cada quadro, original e limpo vão
@@ -480,6 +483,38 @@ Medições (release, 12 threads, janelas de 20 s; % de 1 núcleo, entre parênte
   não é lido pelo app (a chave segue ligada); o macOS deve avisar "Item de segundo plano adicionado" ao ligar (hipótese).
 - Medido 1 rodada (Forte, janela aberta, .app): 32–42 % de 1 núcleo, `phys_footprint` 143 MB (não comparável
   com medidas antigas sem saber a métrica).
+
+### Presets (Fase 4, bloco 4, 2026-11-28)
+Escolhas do Alex (as três recomendadas):
+- **O que guarda:** chave do cancelamento, modo Leve/Forte, ganho, mic e saída. Baixa latência, tema e janela
+  ficam fora (são do app). Módulo `presets` na lib do app.
+- **Onde:** Início, linha "Preset" entre o volume e o Cancelamento: lista (escolher = aplicar), **+** (salva os
+  ajustes atuais com um nome; nome que já existe vira "Substituir"), **lápis** (renomear) e **lixeira** (excluir,
+  com "Excluir “Nome”?" + ✕). Editando, a linha vira um campo de texto (Enter = OK). Flyout: a mesma lista,
+  só para aplicar, e só aparece com algum preset salvo.
+- **Marcado = o que bate:** não há "preset ativo" salvo; a lista mostra o primeiro preset cujos valores batem com
+  os atuais (senão "Sem preset"). Mexer em qualquer valor desmarca; renomear e excluir valem para o marcado
+  (para excluir um preset, aplicá-lo antes).
+- **Arquivo:** no fim do `config.ini`, uma seção por preset, com as mesmas chaves de som do topo:
+  ```
+  [preset Reunião]
+  cancelamento = sim
+  modo = forte
+  ganho_db = 5
+  entrada =
+  saida = CABLE Input
+  ```
+  Nome sem diferenciar maiúsculas; preset sem nome ou repetido é ignorado; seção desconhecida também.
+  Nomes até 40 letras. **Limitação:** uma versão antiga do app que leia este arquivo toma as chaves do último
+  preset como as do topo (ela não conhece seções).
+- Mic ou saída do preset desconectados: voltam ao padrão (como na partida) e o preset fica desmarcado.
+- `preset-indice` (nome → posição, para o botão "Substituir" e bloquear renomear para um nome de outro) lê uma
+  cópia da lista num `thread_local` à parte: o Slint pode chamá-lo enquanto o estado da UI está emprestado.
+- **Testado (release, Windows, 2026-11-28):** +6 testes de unidade (33 no workspace). Na tela, com `APPDATA` numa
+  pasta temporária: criar "Reunião" (Leve) e "Jogo" (Forte), "Sem preset" ao mudar o modo, aplicar pela lista,
+  renomear para "Aula", excluir até a pergunta (cancelado), reabrir o app (presets e marcação voltam) e aplicar
+  "Jogo" pelo flyout (a lista abre dentro do flyout sem fechá-lo; a janela acompanha). **Não conferido** pelo
+  Alex nem no Mac.
 
 ### Pendências de UI
 - O timer do medidor ainda acorda (sem redesenhar) com a janela minimizada.
