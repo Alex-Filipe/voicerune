@@ -1,7 +1,7 @@
 # Fases
 
-**Status atual:** Fase 4 **concluída no uso** (branch `claude/fase4-app`): blocos 1 a 3 e 5 concluídos (Alex usa o app no Windows há ~15 dias, "tá bom demais", 2026-11-28);
-bloco 4 feito no código (última configuração salva, instância única, iniciar com o sistema e **presets**, 2026-11-28; falta o Alex conferir os presets). Página **Teste** (gravar e ouvir A/B) feita.
+**Status atual:** Fase 4 **concluída** (2026-11-29; branch `claude/fase4-app`): blocos 1 a 3 e 5 concluídos (Alex usa o app no Windows há ~15 dias, "tá bom demais", 2026-11-28);
+bloco 4 feito no código (última configuração salva, instância única, iniciar com o sistema e **presets**, 2026-11-28; presets conferidos pelo Alex em 2026-11-29). Página **Teste** (gravar e ouvir A/B) feita.
 Visual **vidro** com fundo sólido feito e **aprovado pelo Alex** (2026-10-23); desfoque no Windows testado e descartado.
 - Modos: **Leve** = RNNoise (padrão) · **Forte** = DeepFilterNet3. `voicerune` abre a janela
   Slint ligada ao motor e põe um ícone na bandeja (clique = flyout; menu Abrir/Sair); fechar a
@@ -18,7 +18,7 @@ Visual **vidro** com fundo sólido feito e **aprovado pelo Alex** (2026-10-23); 
 | 1. Motor controlável | ganho e medidor no `core`; `Controlador` no app troca modo/dispositivo/backend sem reiniciar; avisos por canal | concluído |
 | 2. UI ligada | `voicerune` abre a janela Slint com dados reais; `aplicar` fora da thread da janela; medidor só com a janela visível; reagir a aviso fatal | concluído |
 | 3. Bandeja + flyout | `SystemTrayIcon` do Slint 1.18 (`Shell_NotifyIconW`, sem crate extra); fechar destrói o componente; flyout junto da bandeja | concluído |
-| 4. Config + presets | arquivo em `%APPDATA%\VoiceRune`, presets, iniciar com o sistema | feito (presets em 2026-11-28); falta o Alex conferir os presets na tela |
+| 4. Config + presets | arquivo em `%APPDATA%\VoiceRune`, presets, iniciar com o sistema | concluído (presets em 2026-11-28, conferidos pelo Alex em 2026-11-29) |
 | 5. Uso diário | Alex usa alguns dias | concluído: ~15 dias de uso no Windows, aprovado (2026-11-28) |
 
 **Próximo passo:** Alex quer melhorias antes de seguir. A primeira (página Teste) está feita; no
@@ -31,7 +31,7 @@ feita, com o bug da janela vazia ao restaurar corrigido (falta o Alex conferir p
 sistema (+ "Só na bandeja") feito; falta o Alex ligar no app de release e reiniciar o PC de verdade. Se o Forte
 voltar a picotar, medir underruns ao vivo (`voicerune-dev rodar --modelo dfn`). Visual "vidro" com fundo sólido
 feito e aprovado pelo Alex (ver `05-interface.md`, Visual vidro). Desfoque no Windows testado de novo em 2026-11-01
-(Mica, depois Acrylic) e **descartado pelo Alex**: fica o fundo sólido; desfoque só no Mac (Fase 5). **Presets feitos (2026-11-28)**, ver `05-interface.md`, Presets. **Uso diário (bloco 5) concluído:** ~15 dias no Windows, aprovado pelo Alex (2026-11-28). **Próximo:** Alex conferir os presets no app (criar, aplicar pela janela e pelo flyout, renomear, excluir) para fechar a Fase 4; depois testar no Mac (Fase 5, blocos 4 e 5) e escolher entre as pendências e a Fase 6. A onda custa ~+1,5 ponto de 1 núcleo (fica a 30 Hz
+(Mica, depois Acrylic) e **descartado pelo Alex**: fica o fundo sólido; desfoque só no Mac (Fase 5). **Presets feitos (2026-11-28)**, ver `05-interface.md`, Presets. **Uso diário (bloco 5) concluído:** ~15 dias no Windows, aprovado pelo Alex (2026-11-28). Presets conferidos pelo Alex (2026-11-29) → **Fase 4 concluída**. **Próximo:** fechar a Fase 5 no Mac (bloco 4: opcionais da chave de partida e do Dock, certificado próprio a decidir; bloco 5: uso no Mac) e escolher entre as pendências e a Fase 6. A onda custa ~+1,5 ponto de 1 núcleo (fica a 30 Hz
 salvo pedido do Alex). Pendências que não bloqueiam: CPU com medidor animado e
 Forte com voz (Discord fechado); reabrir após aviso fatal (desplugar um dispositivo); listas de
 dispositivos não atualizam ao plugar; migração do registro não testada de verdade; teste com jogo aberto; underrun na partida do DFN; gate do
@@ -49,7 +49,7 @@ macOS, e o histórico abaixo.
 | 1. Protótipo do núcleo | Mic → IA → VB-Cable (Windows) | Funciona no Discord; CPU/RAM/latência medidas | concluída |
 | 2. Comparação de modelos | RNNoise vs DeepFilterNet vs Voicemeeter atual | Tabela custo × qualidade; define modos Leve/Forte | concluída: Leve = RNNoise, Forte = DFN3 |
 | 3. Mockup da UI | Tela principal + flyout da bandeja | Visual aprovado pelo Alex | concluída |
-| 4. App mínimo usável | UI Slint + bandeja + presets + config | Uso diário no Windows | quase concluída: uso diário aprovado (~15 dias); falta o Alex conferir os presets |
+| 4. App mínimo usável | UI Slint + bandeja + presets + config | Uso diário no Windows | concluída (2026-11-29) |
 | 5. macOS | Mesmo app no M4 com BlackHole | Funciona nos dois SOs | em andamento (blocos 1–3 concluídos; bloco 4 quase: build no Windows conferido) |
 | 6. Dispositivo virtual próprio | Plugin HAL (Mac), depois driver Windows | Sem depender de VB-Cable/BlackHole | — |
 | 7. Extras | Roteamento avançado, atalhos, auto-start, instalador | Conforme necessidade | — |
@@ -288,3 +288,4 @@ macOS, e o histórico abaixo.
   incluso), `.app` remontado e aberto: linha Preset com o preset certo marcado (config de teste, restaurada), motor limpando,
   instância única ok (reabrir o `.app` e binário pelo terminal → 1 processo). Clippy: 3 avisos antigos (`chunks_exact` em testes
   do `core` e em `ferramentas`). Cliques nos presets não conferidos no Mac. Ver `05-interface.md`, Presets.
+- 2026-11-29 — Alex conferiu os presets ("tá ok"; relato, sem detalhe do que foi clicado) → **Fase 4 concluída.**
