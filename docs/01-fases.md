@@ -274,3 +274,5 @@ macOS, e o histórico abaixo.
 - 2026-11-26 — **Fase 5, bloco 4 (parte 2):** iniciar com o sistema no Mac por LaunchAgent (`~/Library/LaunchAgents/io.github.alex-filipe.voicerune.plist`,
   `--bandeja` como no Windows); a chave aparece no Mac. Conferido por teste em pasta temporária (+2 testes, 27 passam; `plutil -lint`
   ok); não conferido pela tela nem num login. Deixado **desligado** (pedido do Alex). Ver `05-interface.md`, "Mac: `.app` e instância única".
+- 2026-11-28 — Trabalho do Mac trazido para o Windows (fast-forward até `1ba0484`): `cargo build --workspace --release`
+  passa sem avisos e os 27 testes passam no Windows. App não aberto pela tela nesta conferência.
