@@ -40,7 +40,7 @@ medidor acorda com a janela minimizada. **Não reproduzido:** o app aberto às 2
 Leve, 0 dB e tema claro com o `config.ini` em Forte, +5 dB, sistema (Alex não mexeu); depois disso, ler e
 gravar conferem (ver `05-interface.md`, Configuração salva).
 **Repositório:** público em https://github.com/Alex-Filipe/voicerune desde 2026-11-07 (`main` = fase 4 até aqui).
-**Mac (Fase 5, decidida antes dos presets):** blocos 1 e 2 prontos — app roda no Mac com BlackHole (Leve ~57 ms, Forte ~76 ms) e funcionou numa chamada de verdade (entrevista do Alex, 2026-11-13). **Bloco 3 concluído:** janela no Mac desenhada pela GPU (FemtoVG) com o vidro Liquid Glass do macOS 26 (tom dos widgets) e flyout embaixo do ícone da barra de menus (Abrir/Sair nele), aprovados pelo Alex. Em 2026-11-13: véu de 65 % sobre o vidro (escolha do Alex), bug do tema "Do sistema" corrigido e bloco 3 conferido pelo Alex com o mouse → **bloco 3 concluído**. **Bloco 4 em andamento (2026-11-26):** `.app` (script `scripts/empacotar-mac.sh`), permissão do mic e instância única feitos e conferidos; Meet com o Forte "perfeito" (Alex). Iniciar com o sistema por LaunchAgent feito (conferido por teste; **desligado** a pedido do Alex). **Próximo (Mac):** Alex conferir a chave "Iniciar com o sistema" na tela e o clique no Dock (opcionais); decidir se vale um certificado próprio (cada build pede o mic de novo); conferir no Windows que o build não mudou → fecha o bloco 4 da Fase 5. Ver `08-ambiente.md` e `03-audio.md`,
+**Mac (Fase 5, decidida antes dos presets):** blocos 1 e 2 prontos — app roda no Mac com BlackHole (Leve ~57 ms, Forte ~76 ms) e funcionou numa chamada de verdade (entrevista do Alex, 2026-11-13). **Bloco 3 concluído:** janela no Mac desenhada pela GPU (FemtoVG) com o vidro Liquid Glass do macOS 26 (tom dos widgets) e flyout embaixo do ícone da barra de menus (Abrir/Sair nele), aprovados pelo Alex. Em 2026-11-13: véu de 65 % sobre o vidro (escolha do Alex), bug do tema "Do sistema" corrigido e bloco 3 conferido pelo Alex com o mouse → **bloco 3 concluído**. **Bloco 4 em andamento (2026-11-26):** `.app` (script `scripts/empacotar-mac.sh`), permissão do mic e instância única feitos e conferidos; Meet com o Forte "perfeito" (Alex). Iniciar com o sistema por LaunchAgent feito (conferido por teste; **desligado** a pedido do Alex). **Próximo (Mac):** Alex conferir a chave "Iniciar com o sistema" na tela e o clique no Dock (opcionais); decidir se vale um certificado próprio (cada build pede o mic de novo); ~~conferir no Windows que o build não mudou~~ feito em 2026-11-28 (build e 27 testes ok; app não aberto pela tela) → falta só o opcional acima para fechar o bloco 4 da Fase 5. Ver `08-ambiente.md` e `03-audio.md`,
 macOS, e o histórico abaixo.
 
 | Fase | Entrega | Critério de pronto | Status |
@@ -49,8 +49,8 @@ macOS, e o histórico abaixo.
 | 1. Protótipo do núcleo | Mic → IA → VB-Cable (Windows) | Funciona no Discord; CPU/RAM/latência medidas | concluída |
 | 2. Comparação de modelos | RNNoise vs DeepFilterNet vs Voicemeeter atual | Tabela custo × qualidade; define modos Leve/Forte | concluída: Leve = RNNoise, Forte = DFN3 |
 | 3. Mockup da UI | Tela principal + flyout da bandeja | Visual aprovado pelo Alex | concluída |
-| 4. App mínimo usável | UI Slint + bandeja + presets + config | Uso diário no Windows | em andamento (bloco 3/5) |
-| 5. macOS | Mesmo app no M4 com BlackHole | Funciona nos dois SOs | — |
+| 4. App mínimo usável | UI Slint + bandeja + presets + config | Uso diário no Windows | em andamento (bloco 4/5: falta presets) |
+| 5. macOS | Mesmo app no M4 com BlackHole | Funciona nos dois SOs | em andamento (blocos 1–3 concluídos; bloco 4 quase: build no Windows conferido) |
 | 6. Dispositivo virtual próprio | Plugin HAL (Mac), depois driver Windows | Sem depender de VB-Cable/BlackHole | — |
 | 7. Extras | Roteamento avançado, atalhos, auto-start, instalador | Conforme necessidade | — |
 
