@@ -284,3 +284,7 @@ macOS, e o histórico abaixo.
   investigado; ver `05-interface.md`, Configuração salva).
 - 2026-11-28 — **Fase 4, bloco 5 (uso diário) concluído:** Alex usa o app no Windows há ~15 dias, "tá bom demais". Os presets
   são de hoje e ainda não entraram nesse uso. Falta só ele conferir os presets para fechar a Fase 4.
+- 2026-11-29 — **Mac após os presets do Windows** (pull até `58f9b6b`): build release sem avisos, 33 testes ok (DFN em tempo real
+  incluso), `.app` remontado e aberto: linha Preset com o preset certo marcado (config de teste, restaurada), motor limpando,
+  instância única ok (reabrir o `.app` e binário pelo terminal → 1 processo). Clippy: 3 avisos antigos (`chunks_exact` em testes
+  do `core` e em `ferramentas`). Cliques nos presets não conferidos no Mac. Ver `05-interface.md`, Presets.

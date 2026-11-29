@@ -514,7 +514,11 @@ Escolhas do Alex (as três recomendadas):
   pasta temporária: criar "Reunião" (Leve) e "Jogo" (Forte), "Sem preset" ao mudar o modo, aplicar pela lista,
   renomear para "Aula", excluir até a pergunta (cancelado), reabrir o app (presets e marcação voltam) e aplicar
   "Jogo" pelo flyout (a lista abre dentro do flyout sem fechá-lo; a janela acompanha). **Não conferido** pelo
-  Alex nem no Mac.
+  Alex.
+- **Mac (2026-11-29):** build release sem avisos e 33 testes ok (em release roda também o do DFN em tempo real).
+  Com 2 presets postos à mão no `config.ini` (cópia restaurada depois): a linha Preset aparece no `.app` com
+  "Reunião" marcado (bate com Forte, +2 dB); motor limpando (~79 ms). Criar, aplicar, renomear, excluir e o flyout
+  **não conferidos** no Mac (sem cliques na tela).
 
 ### Pendências de UI
 - O timer do medidor ainda acorda (sem redesenhar) com a janela minimizada.
